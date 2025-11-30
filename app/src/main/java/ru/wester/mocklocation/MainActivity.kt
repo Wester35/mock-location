@@ -1,8 +1,10 @@
 package ru.wester.mocklocation
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.Build
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
 import android.provider.Settings
@@ -41,7 +43,7 @@ class MainActivity : AppCompatActivity() {
 
         initViews()
         setupClickListeners()
-
+        checkNotificationPermission()
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         checkPermissions()
     }
@@ -71,29 +73,40 @@ class MainActivity : AppCompatActivity() {
             stopMockLocation()
         }
 
-//        btnMoscow.setOnClickListener {
-//            setQuickLocation(55.7558, 37.6173, "Москва")
-//        }
-//
-//        btnNewYork.setOnClickListener {
-//            setQuickLocation(40.7128, -74.0060, "Нью-Йорк")
-//        }
-//
-//        btnTokyo.setOnClickListener {
-//            setQuickLocation(35.6762, 139.6503, "Токио")
-//        }
-//
-//        btnLondon.setOnClickListener {
-//            setQuickLocation(51.5074, -0.1278, "Лондон")
-//        }
-//
-//        btnParis.setOnClickListener {
-//            setQuickLocation(48.8566, 2.3522, "Париж")
-//        }
-//
-//        btnSydney.setOnClickListener {
-//            setQuickLocation(-33.8688, 151.2093, "Сидней")
-//        }
+        btnMoscow.setOnClickListener {
+            setQuickLocation(55.743421, 37.634892, "Москва")
+        }
+
+        btnNewYork.setOnClickListener {
+            setQuickLocation(40.7128, -74.0060, "Нью-Йорк")
+        }
+
+        btnTokyo.setOnClickListener {
+            setQuickLocation(35.6762, 139.6503, "Токио")
+        }
+
+        btnLondon.setOnClickListener {
+            setQuickLocation(51.5074, -0.1278, "Лондон")
+        }
+
+        btnParis.setOnClickListener {
+            setQuickLocation(48.8566, 2.3522, "Париж")
+        }
+
+        btnSydney.setOnClickListener {
+            setQuickLocation(-33.8688, 151.2093, "Сидней")
+        }
+    }
+    private fun startMockService(lat: Double, lon: Double) {
+        val intent = Intent(this, MockLocationService::class.java).apply {
+            putExtra("lat", lat)
+            putExtra("lon", lon)
+        }
+        startForegroundService(intent)
+    }
+
+    private fun stopMockService() {
+        stopService(Intent(this, MockLocationService::class.java))
     }
 
     private fun setQuickLocation(lat: Double, lon: Double, cityName: String) {
@@ -114,8 +127,29 @@ class MainActivity : AppCompatActivity() {
             else -> {
                 ActivityCompat.requestPermissions(
                     this,
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                    locationPermissionRequest
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.ACCESS_BACKGROUND_LOCATION
+                    ),
+                    100
+                )
+
+            }
+        }
+    }
+
+    private fun checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    2001
                 )
             }
         }
@@ -169,34 +203,23 @@ class MainActivity : AppCompatActivity() {
             val latitude = etLatitude.text.toString().toDouble()
             val longitude = etLongitude.text.toString().toDouble()
 
-            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-                Toast.makeText(this, "Некорректные координаты", Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            if (mockProvider == null) {
-                mockProvider = MockLocationProvider(locationManager, providerName)
-            }
-
-            mockProvider?.pushLocation(latitude, longitude)
+            startMockService(latitude, longitude)
             updateStatus("активно - $latitude, $longitude")
-            Toast.makeText(this, "Локация установлена", Toast.LENGTH_SHORT).show()
 
-        } catch (e: NumberFormatException) {
-            Toast.makeText(this, "Введите корректные координаты", Toast.LENGTH_SHORT).show()
-        } catch (e: SecurityException) {
-            Toast.makeText(this, "Ошибка безопасности: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Фоновый сервис запущен", Toast.LENGTH_SHORT).show()
+
         } catch (e: Exception) {
             Toast.makeText(this, "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
+
     private fun stopMockLocation() {
-        mockProvider?.shutdown()
-        mockProvider = null
+        stopMockService()
         updateStatus("не активно")
-        Toast.makeText(this, "Мок-локация остановлена", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Фоновый сервис остановлен", Toast.LENGTH_SHORT).show()
     }
+
 
     private fun updateStatus(status: String) {
         tvStatus.text = "Статус: $status"
